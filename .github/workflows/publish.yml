@@ -59,11 +59,31 @@ jobs:
       - name: Build the exact linux/amd64 image that will be published
         run: |
           mkdir -p reports
-          docker build --pull --platform linux/amd64 --tag "$IMAGE_REF" .
+          docker build --pull --platform linux/amd64 --tag "$IMAGE_REF" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${RELEASE_TAG:-sha-$GITHUB_SHA}" .
           docker image inspect --format '{{.Id}}' "$IMAGE_REF" > reports/image-id.txt
-      - name: Test this exact image and its non-root runtime
+      - name: Verify this exact image, commit labels, and non-root runtime
         run: |
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")" = "$(cat reports/image-id.txt)"
+          python3 - <<'PYPROVENANCE'
+          import json, os, subprocess
+          from pathlib import Path
+          labels = json.loads(subprocess.check_output([
+              'docker', 'image', 'inspect', '--format', '{{json .Config.Labels}}', os.environ['IMAGE_REF']
+          ], text=True))
+          expected = {
+              'org.opencontainers.image.source': 'https://github.com/' + os.environ['GITHUB_REPOSITORY'],
+              'org.opencontainers.image.revision': os.environ['GITHUB_SHA'],
+              'org.opencontainers.image.version': os.environ.get('RELEASE_TAG') or 'sha-' + os.environ['GITHUB_SHA'],
+          }
+          for name, value in expected.items():
+              assert labels.get(name) == value, f'OCI provenance label mismatch: {name}'
+          Path('reports/image-provenance.json').write_text(json.dumps(expected, indent=2) + '\n')
+          PYPROVENANCE
           docker run --rm --entrypoint python "$IMAGE_REF" -c 'import os; from pathlib import Path; import main; assert os.getuid() == 10001; assert main.main(["--url", "https://www.njit.edu", "--output", "/data/release.png"]) == 0; assert Path("/data/release.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")'
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")" = "$(cat reports/image-id.txt)"
       - name: Generate the release software inventory
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -101,11 +121,16 @@ jobs:
             docker tag "$IMAGE_REF" "$version_ref"
             docker push "$version_ref" | tee -a reports/push.log
           fi
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")" = "$(cat reports/image-id.txt)"
           docker image inspect --format '{{json .RepoDigests}}' "$IMAGE_REF" > reports/registry-digests.json
           {
             printf '## Published Docker Hub image\n\n`%s`\n\n' "$IMAGE_REF"
+            printf 'Source commit: [%s](https://github.com/%s/commit/%s)\n\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            printf 'OCI version label: `%s`\n\n' "${RELEASE_TAG:-sha-$GITHUB_SHA}"
             printf 'Platform: linux/amd64. The tested and scanned local image was pushed without a rebuild.\n\n'
+            printf 'Registry digests:\n\n\x60\x60\x60json\n'
             cat reports/registry-digests.json
+            printf '\x60\x60\x60\n'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Retain a redacted scan report
         if: always()
