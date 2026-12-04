@@ -1,0 +1,17 @@
+/* A readable book column with diagrams and references that fit small screens. */
+.wy-nav-content { max-width: 1040px; }
+.rst-content { line-height: 1.65; }
+.rst-content h1 { color: #17324d; line-height: 1.25; }
+.rst-content h2 { color: #205b69; margin-top: 1.6em; }
+.rst-content p { line-height: 1.65; }
+.rst-content img { max-width: 100%; height: auto; }
+.rst-content table { display: block; overflow-x: auto; }
+.rst-content pre { overflow-x: auto; }
+.rst-content a { text-underline-offset: 0.15em; }
+.rst-content a:focus-visible { outline: 3px solid #d0982b; }
+@media print {
+  .wy-nav-side, .wy-nav-top, .rst-footer-buttons { display: none; }
+  .wy-nav-content-wrap { margin-left: 0; }
+  .wy-nav-content { max-width: none; }
+  pre, table { break-inside: avoid; }
+}

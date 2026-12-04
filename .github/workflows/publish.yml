@@ -1,0 +1,151 @@
+name: Publish QR image to Docker Hub
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/validate.yml
+    # Validation receives no Docker Hub secrets, including on pull requests.
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY || 'is218_docker' }}
+      TRIVY_IGNORE_UNFIXED: 'false'
+      TRIVY_IGNOREFILE: /dev/null
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the destination and release ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$DOCKERHUB_USERNAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || {
+            echo 'Set the DOCKERHUB_USERNAME repository variable to your Docker ID.' >&2; exit 1;
+          }
+          [[ "$DOCKERHUB_REPOSITORY" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]] || {
+            echo 'DOCKERHUB_REPOSITORY must be a repository name without a namespace or tag.' >&2; exit 1;
+          }
+          printf 'DOCKER_CONFIG=%s/docker-release-config\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          release_tag=''
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+              echo 'Release tags must have the form v1.2.3.' >&2; exit 1;
+            }
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+              echo 'Release commits must already belong to main.' >&2; exit 1;
+            }
+            release_tag="$GITHUB_REF_NAME"
+          elif [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Run manual publication from main.' >&2; exit 1
+          fi
+          printf 'IMAGE_REF=%s/%s:sha-%s\n' "$DOCKERHUB_USERNAME" "$DOCKERHUB_REPOSITORY" "$GITHUB_SHA" >> "$GITHUB_ENV"
+          printf 'RELEASE_TAG=%s\n' "$release_tag" >> "$GITHUB_ENV"
+      - name: Build the exact linux/amd64 image that will be published
+        run: |
+          mkdir -p reports
+          docker build --pull --platform linux/amd64 --tag "$IMAGE_REF" .
+          docker image inspect --format '{{.Id}}' "$IMAGE_REF" > reports/image-id.txt
+      - name: Test this exact image and its non-root runtime
+        run: |
+          docker run --rm --entrypoint python "$IMAGE_REF" -c 'import os; from pathlib import Path; import main; assert os.getuid() == 10001; assert main.main(["--url", "https://www.njit.edu", "--output", "/data/release.png"]) == 0; assert Path("/data/release.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n")'
+      - name: Generate the release software inventory
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          format: cyclonedx
+          output: reports/sbom.cdx.json
+          exit-code: '0'
+      - name: Gate publication on this exact image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: 'true'
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          scanners: vuln,secret
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: json
+          output: ${{ runner.temp }}/trivy-release.json
+      - name: Sign in to Docker Hub after every gate succeeds
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          test -n "$DOCKERHUB_TOKEN" || { echo 'Set the DOCKERHUB_TOKEN Actions secret.' >&2; exit 1; }
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Push the scanned image without rebuilding it
+        run: |
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")" = "$(cat reports/image-id.txt)"
+          docker push "$IMAGE_REF" | tee reports/push.log
+          if [ -n "$RELEASE_TAG" ]; then
+            version_ref="$DOCKERHUB_USERNAME/$DOCKERHUB_REPOSITORY:$RELEASE_TAG"
+            docker tag "$IMAGE_REF" "$version_ref"
+            docker push "$version_ref" | tee -a reports/push.log
+          fi
+          docker image inspect --format '{{json .RepoDigests}}' "$IMAGE_REF" > reports/registry-digests.json
+          {
+            printf '## Published Docker Hub image\n\n`%s`\n\n' "$IMAGE_REF"
+            printf 'Platform: linux/amd64. The tested and scanned local image was pushed without a rebuild.\n\n'
+            cat reports/registry-digests.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain a redacted scan report
+        if: always()
+        env:
+          RAW_REPORT: ${{ runner.temp }}/trivy-release.json
+        run: |
+          mkdir -p reports
+          if [ -f "$RAW_REPORT" ]; then
+            python3 - <<'PYREPORT'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path(os.environ['RAW_REPORT']).read_text())
+          report.get('Metadata', {}).pop('ImageConfig', None)
+          for result in report.get('Results', []):
+              for secret in result.get('Secrets', []):
+                  secret.pop('Match', None)
+                  secret.pop('Code', None)
+          Path('reports/scan.json').write_text(json.dumps(report, indent=2) + '\n')
+          PYREPORT
+            trivy convert --format table --output reports/scan.txt reports/scan.json
+            {
+              printf '\n## Release security report\n\n'
+              printf 'HIGH/CRITICAL findings, including unfixed findings, block publication.\n\n'
+              printf '\x60\x60\x60text\n'
+              cat reports/scan.txt
+              printf '\x60\x60\x60\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Sign out and remove the temporary Docker credentials
+        if: always()
+        run: |
+          if [ -n "${DOCKER_CONFIG:-}" ]; then
+            docker logout >/dev/null 2>&1 || true
+            rm -rf "$DOCKER_CONFIG"
+          fi
+      - name: Upload publication evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30

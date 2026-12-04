@@ -1,28 +1,21 @@
-# Use the official Python image from the Python Docker Hub repository as the base image
-FROM python:3.12-slim-bullseye
+# syntax=docker/dockerfile:1
+FROM python:3.12-alpine
 
-# Set the working directory to /app in the container
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    QR_CODE_DIR=/data
+
 WORKDIR /app
-
-# Create a non-root user named 'myuser' with a home directory
-
-# Copy the requirements.txt file to the container to install Python dependencies
+# Copy dependencies first so source edits can reuse this build layer.
 COPY requirements.txt ./
+RUN apk upgrade --no-cache \
+    && pip install --no-cache-dir -r requirements.txt \
+    && addgroup -S -g 10001 appuser \
+    && adduser -S -D -H -u 10001 -G appuser appuser \
+    && mkdir /data \
+    && chown appuser:appuser /data
 
-# Install the Python packages specified in requirements.txt
-RUN useradd -m myuser && pip install --no-cache-dir -r requirements.txt && \
-    mkdir logs qr_codes && chown myuser:myuser logs qr_codes
-# Before copying the application code, create the logs and qr_codes directories
-# and ensure they are owned by the non-root user
-
-# Copy the rest of the application's source code into the container, setting ownership to 'myuser'
-COPY --chown=myuser:myuser . .
-
-# Switch to the 'myuser' user to run the application
-USER myuser
-
-# Use the Python interpreter as the entrypoint and the script as the first argument
-# This allows additional command-line arguments to be passed to the script via the docker run command
+COPY main.py ./
+USER 10001:10001
 ENTRYPOINT ["python", "main.py"]
-# this sets a default argument, its also set in the program but this just illustrates how to use cmd and override it from the terminal
-CMD ["--url","http://github.com/kaw393939"]
+CMD ["--url", "https://www.njit.edu"]

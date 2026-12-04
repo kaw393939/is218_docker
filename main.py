@@ -1,82 +1,78 @@
-import sys
-import qrcode
-from dotenv import load_dotenv
-import logging.config
-from pathlib import Path
-import os
+"""Generate a PNG QR code without contacting the encoded website.
+
+Adapted from kaw393939/module7_is601 for the IS218 Docker book.
+"""
+
 import argparse
-from datetime import datetime
-import validators  # Import the validators package
+from datetime import datetime, timezone
+import logging
+import os
+from pathlib import Path
+import sys
+from urllib.parse import urlsplit
+from uuid import uuid4
 
-# Load environment variables
-load_dotenv()
+from PIL import ImageColor
+import qrcode
+from qrcode.exceptions import DataOverflowError
 
-# Environment Variables for Configuration
-QR_DIRECTORY = os.getenv('QR_CODE_DIR', 'qr_codes')  # Directory for saving QR code
-FILL_COLOR = os.getenv('FILL_COLOR', 'red')  # Fill color for the QR code
-BACK_COLOR = os.getenv('BACK_COLOR', 'white')  # Background color for the QR code
 
-def setup_logging():
-    logging.basicConfig(
-        level=logging.INFO,
-        format='%(asctime)s - %(levelname)s - %(message)s',
-        handlers=[
-            logging.StreamHandler(sys.stdout),
-        ]
-    )
-
-def create_directory(path: Path):
+def is_valid_url(value: str) -> bool:
+    """Accept an HTTP(S) URL with a hostname, without embedded credentials."""
     try:
-        path.mkdir(parents=True, exist_ok=True)
-    except Exception as e:
-        logging.error(f"Failed to create directory {path}: {e}")
-        exit(1)
-
-def is_valid_url(url):
-    if validators.url(url):
-        return True
-    else:
-        logging.error(f"Invalid URL provided: {url}")
+        parsed = urlsplit(value)
+        # Accessing port also rejects malformed and out-of-range port numbers.
+        parsed.port
+        return bool(
+            parsed.scheme in {"http", "https"}
+            and parsed.hostname
+            and parsed.username is None
+            and parsed.password is None
+            and not any(character.isspace() or ord(character) < 32 for character in value)
+        )
+    except ValueError:
         return False
 
-def generate_qr_code(data, path, fill_color='red', back_color='white'):
+
+def generate_qr_code(
+    data: str, path: Path, fill_color: str = "black", back_color: str = "white"
+) -> Path:
+    """Create parent folders and save a PNG; an explicit path replaces that file."""
     if not is_valid_url(data):
-        return  # Exit the function if the URL is not valid
+        raise ValueError("URL must use http:// or https:// and include a hostname without credentials")
+    if ImageColor.getrgb(fill_color) == ImageColor.getrgb(back_color):
+        raise ValueError("FILL_COLOR and BACK_COLOR must be different")
+    qr = qrcode.QRCode(version=1, box_size=10, border=4)
+    qr.add_data(data)
+    qr.make(fit=True)
+    image = qr.make_image(fill_color=fill_color, back_color=back_color)
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as destination:
+        image.save(destination, format="PNG")
+    return path
 
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stdout)
+    parser = argparse.ArgumentParser(description="Generate a PNG QR code from an HTTP(S) URL.")
+    parser.add_argument("--url", default="https://www.njit.edu", help="URL to encode (no network request is made)")
+    parser.add_argument("--output", type=Path, help="Exact PNG output path; replaces an existing file")
+    args = parser.parse_args(argv)
+    if not is_valid_url(args.url):
+        parser.error("--url must use http:// or https:// and include a hostname without credentials")
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    output = args.output or Path(os.getenv("QR_CODE_DIR", "qr_codes")) / f"QRCode_{timestamp}_{uuid4().hex[:8]}.png"
     try:
-        qr = qrcode.QRCode(version=1, box_size=10, border=5)
-        qr.add_data(data)
-        qr.make(fit=True)
-        img = qr.make_image(fill_color=fill_color, back_color=back_color)
+        result = generate_qr_code(
+            args.url, output, os.getenv("FILL_COLOR", "black"), os.getenv("BACK_COLOR", "white")
+        )
+    except (OSError, ValueError, DataOverflowError) as error:
+        logging.error("Could not create QR code: %s", error)
+        return 1
+    logging.info("QR code saved to %s", result)
+    return 0
 
-        with path.open('wb') as qr_file:
-            img.save(qr_file)
-        logging.info(f"QR code successfully saved to {path}")
-
-    except Exception as e:
-        logging.error(f"An error occurred while generating or saving the QR code: {e}")
-
-def main():
-    # Set up command-line argument parsing
-    parser = argparse.ArgumentParser(description='Generate a QR code.')
-    parser.add_argument('--url', help='The URL to encode in the QR code', default='https://github.com/kaw393939')
-    args = parser.parse_args()
-
-    # Initial logging setup
-    setup_logging()
-    
-    # Generate a timestamped filename for the QR code
-    timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
-    qr_filename = f"QRCode_{timestamp}.png"
-
-    # Create the full path for the QR code file
-    qr_code_full_path = Path.cwd() / QR_DIRECTORY / qr_filename
-    
-    # Ensure the QR code directory exists
-    create_directory(Path.cwd() / QR_DIRECTORY)
-    
-    # Generate and save the QR code
-    generate_qr_code(args.url, qr_code_full_path, FILL_COLOR, BACK_COLOR)
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

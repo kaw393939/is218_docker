@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title description">
+  <title id="title">Build, run, and share a Docker image</title>
+  <desc id="description">Build source code and a Dockerfile into an image. Run the image as a container. Push the image to a registry, then pull it into another machine's image store.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#176b70"/></marker></defs>
+  <style>text{font-family:system-ui,sans-serif;fill:#16324f}.title{font-size:28px;font-weight:700}.box{fill:#f0f8f8;stroke:#176b70;stroke-width:2}.label{font-size:19px;font-weight:650}.small{font-size:17px}.arrow{fill:none;stroke:#176b70;stroke-width:3;marker-end:url(#arrow)}</style>
+  <rect width="1000" height="560" rx="16" fill="#fff"/>
+  <text x="30" y="48" class="title">Build, run, and share an image</text>
+  <rect x="30" y="115" width="230" height="110" rx="12" class="box"/>
+  <text x="145" y="160" text-anchor="middle" class="label">Source code</text><text x="145" y="190" text-anchor="middle" class="label">+ Dockerfile</text>
+  <rect x="385" y="115" width="230" height="110" rx="12" class="box"/>
+  <text x="500" y="162" text-anchor="middle" class="label">Image</text><text x="500" y="192" text-anchor="middle" class="small">Application package</text>
+  <rect x="740" y="115" width="230" height="110" rx="12" class="box"/>
+  <text x="855" y="160" text-anchor="middle" class="label">Container</text><text x="855" y="190" text-anchor="middle" class="small">Running process</text>
+  <path d="M260 170 H379" class="arrow"/><text x="322" y="145" text-anchor="middle" class="small">docker build</text>
+  <path d="M615 170 H734" class="arrow"/><text x="677" y="145" text-anchor="middle" class="small">docker run</text>
+  <rect x="385" y="350" width="230" height="110" rx="12" fill="#fff7e3" stroke="#a46a00" stroke-width="2"/>
+  <text x="500" y="397" text-anchor="middle" class="label">Registry</text><text x="500" y="427" text-anchor="middle" class="small">Stores shared images</text>
+  <path d="M500 225 V344" class="arrow"/><text x="520" y="294" class="small">docker push</text>
+  <rect x="740" y="350" width="230" height="110" rx="12" class="box"/>
+  <text x="855" y="394" text-anchor="middle" class="label">Another machine</text><text x="855" y="424" text-anchor="middle" class="small">Local image store</text>
+  <path d="M615 405 H734" class="arrow"/><text x="677" y="380" text-anchor="middle" class="small">docker pull</text>
+  <text x="30" y="520" class="small">One image can create many containers. A registry transfers images between machines.</text>
+</svg>

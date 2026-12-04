@@ -1,5 +1,5 @@
-__pycache__/
-.env
-*.pyc
-.git
-.gitignore
+# Only the files needed to build the teaching application enter its context.
+**
+!Dockerfile
+!requirements.txt
+!main.py

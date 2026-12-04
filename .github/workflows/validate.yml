@@ -1,0 +1,137 @@
+name: Validate book and Docker labs
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-docs.txt
+      - name: Install application and book dependencies
+        run: python -m pip install -r requirements.txt -r requirements-docs.txt
+      - name: Lint Python for syntax and correctness errors
+        run: ruff check --select E9,F main.py tests scripts examples/compose-counter
+      - name: Check application behavior
+        run: python -m unittest discover -s tests -v
+      - name: Check book structure and local links
+        run: python scripts/check_book.py
+      - name: Build the book with strict documentation checks
+        run: mkdocs build --strict
+      - name: Export the complete book
+        run: python scripts/export_book.py
+      - name: Exercise Docker labs on a real Engine
+        run: bash scripts/smoke_test.sh
+      - name: Save readable book artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: docker-book
+          path: |
+            site/
+            dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  security:
+    name: Security scan (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: qr
+            context: .
+          - name: apache
+            context: examples/httpd
+          - name: counter
+            context: examples/compose-counter
+    env:
+      IMAGE_REF: is218-ci-${{ matrix.name }}:${{ github.sha }}
+      BUILD_CONTEXT: ${{ matrix.context }}
+      TRIVY_IGNORE_UNFIXED: 'false'
+      TRIVY_IGNOREFILE: /dev/null
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the image to scan
+        run: |
+          mkdir -p reports
+          docker build --pull --tag "$IMAGE_REF" "$BUILD_CONTEXT"
+          docker image inspect --format '{{.Id}}' "$IMAGE_REF" > reports/image-id.txt
+      - name: Generate CycloneDX software inventory
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          format: cyclonedx
+          output: reports/sbom.cdx.json
+          exit-code: '0'
+      - name: Block HIGH and CRITICAL vulnerabilities and secrets
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: 'true'
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          scanners: vuln,secret
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          exit-code: '1'
+          format: json
+          output: ${{ runner.temp }}/trivy-${{ matrix.name }}.json
+      - name: Summarize the scan and redact any secret matches
+        if: always()
+        env:
+          RAW_REPORT: ${{ runner.temp }}/trivy-${{ matrix.name }}.json
+          SCAN_NAME: ${{ matrix.name }}
+        run: |
+          mkdir -p reports
+          if [ -f "$RAW_REPORT" ]; then
+            python3 - <<'PYREPORT'
+          import json, os
+          from pathlib import Path
+          report = json.loads(Path(os.environ['RAW_REPORT']).read_text())
+          report.get('Metadata', {}).pop('ImageConfig', None)
+          for result in report.get('Results', []):
+              for secret in result.get('Secrets', []):
+                  secret.pop('Match', None)
+                  secret.pop('Code', None)
+          Path('reports/scan.json').write_text(json.dumps(report, indent=2) + '\n')
+          PYREPORT
+            trivy convert --format table --output reports/scan.txt reports/scan.json
+            {
+              printf '## Security scan: %s\n\n' "$SCAN_NAME"
+              printf 'Gate: HIGH/CRITICAL OS and library vulnerabilities and secrets; unfixed findings also block.\n\n'
+              printf '\x60\x60\x60text\n'
+              cat reports/scan.txt
+              printf '\x60\x60\x60\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '## Security scan: %s\n\nNo completed scan report; this run cannot pass its security gate.\n' "$SCAN_NAME" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain security evidence even when the gate fails
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: security-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 14

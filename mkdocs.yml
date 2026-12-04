@@ -1,0 +1,45 @@
+site_name: IS218 Docker — From Containers to Complete Applications
+site_description: A practical Docker textbook with QR and Apache HTTP Server labs.
+site_url: https://keithwilliams.org/is218_docker/
+repo_url: https://github.com/kaw393939/is218_docker
+docs_dir: book
+site_dir: site
+theme:
+  name: readthedocs
+extra_css:
+  - assets/book.css
+markdown_extensions:
+  - admonition
+  - tables
+  - fenced_code
+nav:
+  - Welcome: index.md
+  - Foundations:
+      - 1. Containerization: chapters/01-containerization.md
+      - 2. Setup: chapters/02-setup.md
+      - 3. First containers: chapters/03-first-containers.md
+      - 4. Container lifecycle: chapters/04-container-lifecycle.md
+      - 5. Images and registries: chapters/05-images-registries.md
+  - Building applications:
+      - 6. Dockerfiles: chapters/06-dockerfiles.md
+      - 7. Configuration: chapters/07-configuration.md
+      - 8. Storage: chapters/08-storage.md
+      - 9. Networking: chapters/09-networking.md
+      - 10. Compose: chapters/10-compose.md
+      - 11. Development and testing: chapters/11-development-testing.md
+  - Operating and assessing:
+      - 12. Security and performance: chapters/12-security-performance.md
+      - 13. CI and delivery: chapters/13-ci-delivery.md
+      - 14. Troubleshooting: chapters/14-troubleshooting.md
+      - 15. Capstone: chapters/15-capstone.md
+  - Labs:
+      - Lab sequence: labs/index.md
+      - QR filesystem scenarios: labs/qr-scenarios.md
+      - Apache lifecycle: labs/httpd-lifecycle.md
+      - CI/CD and Docker Hub: labs/cicd-pipeline.md
+  - Reference:
+      - Commands: appendices/command-reference.md
+      - Glossary: appendices/glossary.md
+      - Review answers: appendices/review-answers.md
+      - Official sources: appendices/references.md
+  - Instructor guide: instructor-guide.md

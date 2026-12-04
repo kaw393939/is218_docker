@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="820" viewBox="0 0 1000 820" role="img" aria-labelledby="title description">
+  <title id="title">Quality gates before Docker image publication</title>
+  <desc id="description">Pushes and pull requests run validation. A release tag or manual publication from main reuses that complete validation workflow. Validation includes lint, unit tests, book checks, Docker smoke tests, and QR, Apache, and counter security scans. Only release publication continues after all gates pass: build the QR image once, test and scan it, log in and push that same image, then record its digest.</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#176b70"/></marker></defs>
+  <style>text{font-family:system-ui,sans-serif;fill:#16324f}.title{font-size:28px;font-weight:700}.label{font-size:21px;font-weight:650}.small{font-size:18px}.box{fill:#f0f8f8;stroke:#176b70;stroke-width:2}.arrow{fill:none;stroke:#176b70;stroke-width:3;marker-end:url(#arrow)}</style>
+  <rect width="1000" height="820" rx="16" fill="#fff"/>
+  <text x="30" y="48" class="title">Validate first. Publish the image that passed.</text>
+  <rect x="40" y="90" width="420" height="85" rx="12" class="box"/><text x="250" y="140" text-anchor="middle" class="label">Push or pull request</text>
+  <rect x="540" y="90" width="420" height="85" rx="12" class="box"/><text x="750" y="125" text-anchor="middle" class="label">Release tag or manual publication</text><text x="750" y="153" text-anchor="middle" class="small">Manual publication runs from main</text>
+  <path d="M250 175 V249" class="arrow"/><text x="250" y="219" text-anchor="middle" class="small">Check changes</text>
+  <path d="M750 175 V249" class="arrow"/><text x="750" y="219" text-anchor="middle" class="small">Reuse the complete workflow</text>
+  <rect x="40" y="255" width="920" height="165" rx="12" fill="#f7fafb" stroke="#16324f" stroke-width="2"/><text x="500" y="293" text-anchor="middle" class="label">Complete validation workflow</text>
+  <rect x="65" y="315" width="420" height="80" rx="9" class="box"/><text x="275" y="347" text-anchor="middle" class="small">Lint + unit tests + book checks</text><text x="275" y="375" text-anchor="middle" class="small">+ Docker smoke tests</text>
+  <rect x="515" y="315" width="420" height="80" rx="9" class="box"/><text x="725" y="347" text-anchor="middle" class="small">Security scans</text><text x="725" y="375" text-anchor="middle" class="small">QR + Apache + counter images</text>
+  <path d="M500 420 V475 H170 V509" class="arrow"/><text x="750" y="451" text-anchor="middle" class="small">Release publication only:</text><text x="750" y="478" text-anchor="middle" class="small">every gate must pass</text>
+  <rect x="30" y="515" width="280" height="105" rx="12" class="box"/><text x="170" y="558" text-anchor="middle" class="label">Build QR image once</text><text x="170" y="590" text-anchor="middle" class="small">Keep the resulting local image</text>
+  <rect x="360" y="515" width="280" height="105" rx="12" class="box"/><text x="500" y="558" text-anchor="middle" class="label">Test + scan</text><text x="500" y="590" text-anchor="middle" class="small">Check this exact image</text>
+  <rect x="690" y="515" width="280" height="105" rx="12" class="box"/><text x="830" y="558" text-anchor="middle" class="label">Log in + push</text><text x="830" y="590" text-anchor="middle" class="small">Upload the tested image</text>
+  <path d="M310 567 H354" class="arrow"/><path d="M640 567 H684" class="arrow"/>
+  <path d="M830 620 V678 H500 V709" class="arrow"/>
+  <rect x="350" y="715" width="300" height="65" rx="12" fill="#fff7e3" stroke="#a46a00" stroke-width="2"/><text x="500" y="755" text-anchor="middle" class="label">Record the registry digest</text>
+</svg>

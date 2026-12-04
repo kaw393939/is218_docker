@@ -1,0 +1,30 @@
+services:
+  qr:
+    build: .
+    image: is218-qr:1.0
+    environment:
+      QR_CODE_DIR: /data
+      FILL_COLOR: ${FILL_COLOR:-black}
+      BACK_COLOR: ${BACK_COLOR:-white}
+    command: ["--url", "${QR_URL:-https://www.njit.edu}"]
+    volumes:
+      - qr_data:/data
+
+  gallery:
+    build: examples/httpd
+    image: is218-httpd:1.0
+    depends_on:
+      qr:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${GALLERY_PORT:-8080}:80"
+    volumes:
+      - type: volume
+        source: qr_data
+        target: /usr/local/apache2/htdocs
+        read_only: true
+        volume:
+          nocopy: true
+
+volumes:
+  qr_data:
