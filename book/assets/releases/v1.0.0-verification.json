@@ -1,0 +1,23 @@
+{
+  "version": "v1.0.0",
+  "source_commit": "81ea1713b3a7aa683d88052a798f4c29ec3eb4f7",
+  "image": "kaw393939/is218_docker:v1.0.0",
+  "digest_ref": "kaw393939/is218_docker@sha256:26d60348ec2ffb2fed889888cc87ee16b9ee9441698ab5d07fa472e2ea555349",
+  "platform": "linux/amd64",
+  "runtime_user": "10001:10001",
+  "labels": {
+    "org.opencontainers.image.revision": "81ea1713b3a7aa683d88052a798f4c29ec3eb4f7",
+    "org.opencontainers.image.source": "https://github.com/kaw393939/is218_docker",
+    "org.opencontainers.image.version": "v1.0.0"
+  },
+  "workflow_url": "https://github.com/kaw393939/is218_docker/actions/runs/47406665517",
+  "verified_at": "2026-12-04T14:20:33-05:00",
+  "checks": [
+    "pull by registry digest",
+    "OCI labels match source and version",
+    "non-root UID10001",
+    "QR generation exit0",
+    "valid PNG copied to host",
+    "PNG retained across container replacement"
+  ]
+}

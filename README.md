@@ -70,6 +70,10 @@ The export creates `dist/is218-docker-book.md`, a single-document edition. CI al
 
 ## GitHub Actions and Docker Hub
 
+The verified classroom image is [kaw393939/is218_docker:v1.0.0](https://hub.docker.com/r/kaw393939/is218_docker/tags). The [successful publishing run](https://github.com/kaw393939/is218_docker/actions/runs/47406665517) traces source commit `81ea171` through every quality gate to a published Linux AMD64 image. The how-to records the exact digest and a successful pull-and-run check.
+
+Follow the [worked publishing how-to](book/labs/publishing-howto.md) for this repository, or use the [publishing command cheat sheet](book/appendices/publishing-cheat-sheet.md) during class.
+
 The [CI/CD chapter](book/chapters/13-ci-delivery.md) and [pipeline lab](book/labs/cicd-pipeline.md) show the complete setup: create a Docker Hub repository and access token, configure GitHub variables and secrets, inspect quality gates, publish a version, and pull the resulting image by digest.
 
 Validation runs on pushes and pull requests. Python lint, application tests, documentation checks, real Docker demonstrations, and image vulnerability/secret scans form the quality gates. A Docker Hub release must pass validation and a scan of the exact image it pushes. HIGH and CRITICAL findings, including unfixed vulnerabilities, block publication. The workflow retains scan reports and a software bill of materials. Dependency updates are proposed through Dependabot.

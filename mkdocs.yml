@@ -37,8 +37,10 @@ nav:
       - QR filesystem scenarios: labs/qr-scenarios.md
       - Apache lifecycle: labs/httpd-lifecycle.md
       - CI/CD and Docker Hub: labs/cicd-pipeline.md
+      - Worked publishing how-to: labs/publishing-howto.md
   - Reference:
       - Commands: appendices/command-reference.md
+      - Publishing cheat sheet: appendices/publishing-cheat-sheet.md
       - Glossary: appendices/glossary.md
       - Review answers: appendices/review-answers.md
       - Official sources: appendices/references.md

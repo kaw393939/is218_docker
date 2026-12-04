@@ -35,7 +35,8 @@ For each example, predict the result, run the command, and compare it with your 
 - [Guided lab sequence](labs/index.md), including acceptance criteria and cleanup.
 - [QR filesystem scenarios](labs/qr-scenarios.md): stop, restart, remove, replace, copy, bind mount, named volume.
 - [Apache lifecycle lab](labs/httpd-lifecycle.md): foreground, background, `exec`, modification, `commit`, and rebuild.
-- [Command reference](appendices/command-reference.md) and [glossary](appendices/glossary.md).
+- [Docker Hub publishing how-to](labs/publishing-howto.md), including the actual commit-to-image example.
+- [Command reference](appendices/command-reference.md), [publishing cheat sheet](appendices/publishing-cheat-sheet.md), and [glossary](appendices/glossary.md).
 - [Review answers](appendices/review-answers.md), [official sources](appendices/references.md), and [instructor guide](instructor-guide.md).
 
 ## Conventions
